@@ -1,0 +1,227 @@
+name: hw3-nimbus
+
+x-common: &common
+  build: .
+  image: hw3-nimbus:1.0
+  restart: unless-stopped
+
+x-app-env: &app-env
+  CONFIG: ${CONFIG:-baseline}
+  GIT_COMMIT: ${GIT_COMMIT:-unknown}
+  TOKENS: ${TOKENS}
+  ADMIN_TOKEN: ${ADMIN_TOKEN}
+  ALLOW_FAULTS: ${ALLOW_FAULTS:-0}
+  QDRANT_URL: http://qdrant:6333
+  DOMAIN_URL: http://domain:8081
+
+services:
+  postgres:
+    image: postgres:16.4-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d domain"]
+      interval: 3s
+      retries: 20
+    restart: unless-stopped
+
+  qdrant:
+    image: qdrant/qdrant:v1.12.4
+    volumes:
+      - qdrant_data:/qdrant/storage
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c ':> /dev/tcp/127.0.0.1/6333' || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  domain:
+    <<: *common
+    command: uvicorn domain.main:app --host 0.0.0.0 --port 8081
+    environment:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/domain
+      TOKENS: ${TOKENS}
+      ADMIN_TOKEN: ${ADMIN_TOKEN}
+    volumes:
+      - ./data:/srv/data:ro
+    ports:
+      - "127.0.0.1:${DOMAIN_PORT:-8081}:8081"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  app:
+    <<: *common
+    environment:
+      <<: *app-env
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/agent
+      QDRANT_PREFIX: main
+      LLM_BASE_URL: http://litellm:4000/v1
+      LLM_MODEL: ${LLM_MODEL}
+      LLM_API_KEY: ${LITELLM_MASTER_KEY}
+    volumes:
+      - ./data:/srv/data:ro
+      - ./configs:/srv/configs:ro
+      - ./prompts:/srv/prompts:ro
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+      domain:
+        condition: service_started
+      litellm:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+
+  litellm:
+    image: ghcr.io/berriai/litellm:main-v1.81.3-stable
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    environment:
+      UPSTREAM_BASE_URL: ${LLM_BASE_URL}
+      UPSTREAM_API_KEY: ${LLM_API_KEY}
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
+    volumes:
+      - ./litellm_config.yaml:/app/config.yaml:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness')"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    profiles: ["monitoring"]
+    secrets: [proxy_token]
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9091}:9090"
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:12.1.1
+    profiles: ["monitoring"]
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3001}:3000"
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+  vllm:
+    profiles: ["local-llm"]
+    image: vllm/vllm-openai:v0.34.0
+    command:
+      - --model=Qwen/Qwen2.5-7B-Instruct-AWQ
+      - --served-model-name=${LLM_MODEL}
+      - --api-key=${LLM_API_KEY}
+      - --gpu-memory-utilization=0.55
+      - --max-model-len=8192
+      - --max-num-seqs=8
+      - --enable-auto-tool-choice
+      - --tool-call-parser=hermes
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    environment:
+      - HUGGING_FACE_HUB_TOKEN=${HF_TOKEN:-}
+    volumes:
+      - hf_cache:/root/.cache/huggingface
+    ipc: host
+    restart: unless-stopped
+
+  mock-llm:
+    <<: *common
+    profiles: ["test"]
+    command: uvicorn mock_llm.main:app --host 0.0.0.0 --port 8000
+
+  app-test:
+    <<: *common
+    profiles: ["test"]
+    environment:
+      <<: *app-env
+      CONFIG: test
+      ALLOW_FAULTS: 1
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/agent_test
+      QDRANT_PREFIX: test
+      LLM_BASE_URL: http://mock-llm:8000/v1
+      LLM_MODEL: mock
+      LLM_API_KEY: mock
+    volumes:
+      - ./data:/srv/data:ro
+      - ./configs:/srv/configs:ro
+      - ./prompts:/srv/prompts:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+      domain:
+        condition: service_started
+      mock-llm:
+        condition: service_started
+
+  tests:
+    <<: *common
+    profiles: ["test"]
+    restart: "no"
+    command: python -m pytest -q tests
+    environment:
+      APP_URL: http://app-test:8080
+      DOMAIN_URL: http://domain:8081
+      TOKENS: ${TOKENS}
+      ADMIN_TOKEN: ${ADMIN_TOKEN}
+    depends_on:
+      - app-test
+
+  tools:
+    <<: *common
+    profiles: ["tools"]
+    restart: "no"
+    environment:
+      APP_URL: http://app:8080
+      DOMAIN_URL: http://domain:8081
+      TOKENS: ${TOKENS}
+      ADMIN_TOKEN: ${ADMIN_TOKEN}
+      CASES: ${CASES:-eval}
+    volumes:
+      - ./data:/srv/data:ro
+      - ./reports:/srv/reports
+
+volumes:
+  postgres_data:
+  qdrant_data:
+  hf_cache:
+    name: hw3-nimbus-agent_hf_cache
+  prometheus_data:
+  grafana_data:
+
+secrets:
+  proxy_token:
+    environment: LITELLM_MASTER_KEY

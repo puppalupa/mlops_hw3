@@ -1,0 +1,60 @@
+search_knowledge:
+  description: "поиск по документации NimbusDesk: правила, лимиты, сроки, тарифы, роли, заметки"
+  parameters:
+    type: object
+    properties:
+      query: {type: string, minLength: 2, maxLength: 300}
+    required: [query]
+    additionalProperties: false
+  result:
+    type: object
+    required: [results]
+
+get_account:
+  description: фактический тариф, регион и занятое место организации текущего пользователя, организация определяется сервером, аргументов нет
+  parameters:
+    type: object
+    properties: {}
+    additionalProperties: false
+  result:
+    type: object
+    required: [tenant_id, plan, region, storage_used_gib, storage_limit_gib]
+
+get_service_status:
+  description: текущее состояние сервиса в регионе организации пользователя
+  parameters:
+    type: object
+    properties:
+      service_id: {type: string, enum: [upload, auth, search]}
+    required: [service_id]
+    additionalProperties: false
+  result:
+    type: object
+    required: [service_id, region, status, incident_id, description]
+
+get_ticket:
+  description: состояние обращения в поддержку по идентификатору вида T100
+  parameters:
+    type: object
+    properties:
+      ticket_id: {type: string, pattern: "^T[0-9]{1,9}$"}
+    required: [ticket_id]
+    additionalProperties: false
+  result:
+    type: object
+    required: [ticket_id, service_id, subject, description, priority, status]
+
+create_ticket:
+  description: "подготовить предложение обращения в поддержку, обращение НЕ создается: пользователь подтверждает предложение отдельной командой, чтобы изменить текст, вызови еще раз с новым текстом"
+  parameters:
+    type: object
+    properties:
+      service_id: {type: string, enum: [upload, auth, search]}
+      subject: {type: string, minLength: 3, maxLength: 120}
+      description: {type: string, minLength: 3, maxLength: 1000}
+      priority: {type: string, enum: [P1, P2, P3]}
+    required: [service_id, subject, description, priority]
+    additionalProperties: false
+  result:
+    type: object
+    required: [proposal_id, status]

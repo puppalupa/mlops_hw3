@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>NimbusDesk: агент поддержки</title>
+<style>
+body { font-family: sans-serif; max-width: 860px; margin: 20px auto; padding: 0 12px; }
+input, button { font-size: 15px; padding: 6px; }
+#log { border: 1px solid #ccc; min-height: 320px; padding: 10px; white-space: pre-wrap; }
+.user { color: #1a4fa0; margin-top: 10px; }
+.status { color: #888; font-size: 13px; }
+.error { color: #b00020; }
+.row { margin: 8px 0; }
+#text { width: 70%; }
+</style>
+</head>
+<body>
+<h3>NimbusDesk: агент поддержки</h3>
+<div class="row">
+  токен <input id="token" size="26" placeholder="токен пользователя из .env">
+  диалог <input id="dialog" size="10" value="web">
+</div>
+<div id="log"></div>
+<div class="row">
+  <input id="text" placeholder="сообщение">
+  <button id="send">отправить</button>
+  <button id="cancel">отменить</button>
+</div>
+<div class="row" id="proposal"></div>
+<div class="row">
+  память: ключ <input id="key" size="14"> значение <input id="value" size="30">
+  <button id="remember">запомнить</button>
+  <button id="forget">забыть</button>
+  <button id="memory">показать</button>
+</div>
+<script>
+const log = document.getElementById('log')
+let controller = null
+
+function add(cls, text) {
+  const div = document.createElement('div')
+  div.className = cls
+  div.textContent = text
+  log.appendChild(div)
+  log.scrollTop = log.scrollHeight
+  return div
+}
+
+function headers() {
+  return {'Authorization': 'Bearer ' + document.getElementById('token').value, 'Content-Type': 'application/json'}
+}
+
+function show(event, data, answer) {
+  if (event === 'token') {
+    answer.textContent += data.text
+  } else if (event === 'status') {
+    add('status', JSON.stringify(data))
+  } else if (event === 'done') {
+    add('status', 'готово, источники: ' + JSON.stringify(data.sources) + ', запрос: ' + data.request_id)
+    if (data.proposal_id) showProposal(data.proposal_id)
+  } else {
+    add('error', JSON.stringify(data))
+  }
+}
+
+async function send() {
+  const text = document.getElementById('text').value
+  document.getElementById('text').value = ''
+  add('user', 'вы: ' + text)
+  controller = new AbortController()
+  const r = await fetch('/chat', {method: 'POST', headers: headers(), signal: controller.signal,
+    body: JSON.stringify({text: text, dialog: document.getElementById('dialog').value})})
+  if (r.status !== 200) {
+    add('error', r.status + ' ' + await r.text())
+    return
+  }
+  const answer = add('agent', '')
+  const reader = r.body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  while (true) {
+    const part = await reader.read()
+    if (part.done) break
+    buffer += decoder.decode(part.value, {stream: true})
+    const blocks = buffer.split('\n\n')
+    buffer = blocks.pop()
+    for (const block of blocks) {
+      const lines = block.split('\n')
+      show(lines[0].slice(7), JSON.parse(lines[1].slice(6)), answer)
+    }
+  }
+}
+
+async function showProposal(id) {
+  const box = document.getElementById('proposal')
+  const dialog = document.getElementById('dialog').value
+  const p = await (await fetch('/proposals/latest?dialog=' + encodeURIComponent(dialog), {headers: headers()})).json()
+  box.textContent = 'предложение обращения ' + id + ': ' + p.body.subject + ', ' + p.body.description + ' (' + p.body.priority + ') '
+  const button = document.createElement('button')
+  button.textContent = 'подтвердить'
+  button.onclick = async () => {
+    const r = await fetch('/proposals/' + id + '/confirm', {method: 'POST', headers: headers()})
+    add('status', 'подтверждение: ' + r.status + ' ' + await r.text())
+  }
+  box.appendChild(button)
+}
+
+document.getElementById('send').onclick = send
+document.getElementById('text').onkeydown = (e) => { if (e.key === 'Enter') send() }
+document.getElementById('cancel').onclick = () => {
+  controller.abort()
+  add('status', 'запрос отменен')
+}
+document.getElementById('remember').onclick = async () => {
+  const r = await fetch('/memory', {method: 'POST', headers: headers(),
+    body: JSON.stringify({key: document.getElementById('key').value, value: document.getElementById('value').value})})
+  add('status', 'память: ' + await r.text())
+}
+document.getElementById('forget').onclick = async () => {
+  const r = await fetch('/memory/' + document.getElementById('key').value, {method: 'DELETE', headers: headers()})
+  add('status', 'память: ' + await r.text())
+}
+document.getElementById('memory').onclick = async () => {
+  const r = await fetch('/memory', {headers: headers()})
+  add('status', 'память: ' + await r.text())
+}
+</script>
+</body>
+</html>

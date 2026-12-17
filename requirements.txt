@@ -1,0 +1,15 @@
+fastapi==0.136.1
+uvicorn==0.47.0
+httpx==0.28.1
+psycopg[binary,pool]==3.3.4
+qdrant-client==1.12.1
+langgraph==1.2.4
+langchain-core==1.4.0
+langchain-openai==1.2.1
+openai==2.37.0
+sentence-transformers==5.5.1
+transformers==5.11.0
+prometheus-fastapi-instrumentator==7.1.0
+pyyaml==6.0.2
+jsonschema==4.23.0
+pytest==8.3.4

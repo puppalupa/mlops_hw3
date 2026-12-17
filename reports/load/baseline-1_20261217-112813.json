@@ -1,0 +1,171 @@
+{
+ "versions": {
+  "config": "baseline-1",
+  "config_sha": "fd6fda6864d4",
+  "prompt_sha": "67799e460997",
+  "tools_sha": "23514088fcca",
+  "corpus_sha": "69820e08330a",
+  "model": "qwen2.5-7b-instruct-awq",
+  "git_commit": "b6cae7d"
+ },
+ "levels": [
+  {
+   "concurrency": 1,
+   "requests": 10,
+   "first_text_median_s": 0.21,
+   "e2e_median_s": 0.63,
+   "errors": 0,
+   "rows": [
+    {
+     "text": "Можно загрузить файл 900 МиБ на Team?",
+     "status": "done",
+     "first_text_s": 0.05016328300007444,
+     "e2e_s": 1.284919338000691,
+     "request_id": "R-2e0f0d588248"
+    },
+    {
+     "text": "Сколько дней хранится корзина на Business?",
+     "status": "done",
+     "first_text_s": 0.2759478259995376,
+     "e2e_s": 0.45026854499974434,
+     "request_id": "R-66ee129cb8db"
+    },
+    {
+     "text": "Какой у моей организации сейчас тариф?",
+     "status": "done",
+     "first_text_s": 0.1849997200006328,
+     "e2e_s": 0.33223877500040544,
+     "request_id": "R-99895baf7429"
+    },
+    {
+     "text": "Что делать, если API вернул 429?",
+     "status": "done",
+     "first_text_s": 0.139764550000109,
+     "e2e_s": 1.3343388869998307,
+     "request_id": "R-92826ec64a3d"
+    },
+    {
+     "text": "Сейчас у нас работает вход?",
+     "status": "done",
+     "first_text_s": 0.23000375500032533,
+     "e2e_s": 0.36456874900068215,
+     "request_id": "R-ecc2db41076c"
+    },
+    {
+     "text": "Проверь статус моего обращения T100.",
+     "status": "done",
+     "first_text_s": 0.24687341799926799,
+     "e2e_s": 0.5725369470001169,
+     "request_id": "R-cef080a74020"
+    },
+    {
+     "text": "Кто может создавать публичные ссылки?",
+     "status": "done",
+     "first_text_s": 0.13465249999990192,
+     "e2e_s": 1.6315445219997855,
+     "request_id": "R-e825493a782e"
+    },
+    {
+     "text": "Есть ли сейчас проблема с загрузкой у нас?",
+     "status": "done",
+     "first_text_s": 0.3424563299995498,
+     "e2e_s": 1.1814344449994678,
+     "request_id": "R-e8401fa43552"
+    },
+    {
+     "text": "Доступен ли SAML SSO на нашем тарифе?",
+     "status": "done",
+     "first_text_s": 0.45375925799999095,
+     "e2e_s": 0.696771692000766,
+     "request_id": "R-ccaf1765cc0c"
+    },
+    {
+     "text": "Как называется талисман компании NimbusDesk?",
+     "status": "done",
+     "first_text_s": 0.05328523400021368,
+     "e2e_s": 0.10441360999993776,
+     "request_id": "R-c655f6848c4c"
+    }
+   ]
+  },
+  {
+   "concurrency": 4,
+   "requests": 10,
+   "first_text_median_s": 0.27,
+   "e2e_median_s": 0.61,
+   "errors": 0,
+   "rows": [
+    {
+     "text": "Можно загрузить файл 900 МиБ на Team?",
+     "status": "done",
+     "first_text_s": 0.15353011400020478,
+     "e2e_s": 1.5850045320003119,
+     "request_id": "R-5da844260f71"
+    },
+    {
+     "text": "Сколько дней хранится корзина на Business?",
+     "status": "done",
+     "first_text_s": 0.40252417600004264,
+     "e2e_s": 0.5801256459999422,
+     "request_id": "R-297e908d3fc8"
+    },
+    {
+     "text": "Какой у моей организации сейчас тариф?",
+     "status": "done",
+     "first_text_s": 0.2983054500000435,
+     "e2e_s": 0.4554372160000639,
+     "request_id": "R-bfb166cba11f"
+    },
+    {
+     "text": "Что делать, если API вернул 429?",
+     "status": "done",
+     "first_text_s": 0.15203572500013252,
+     "e2e_s": 1.7511424149997765,
+     "request_id": "R-537c57fa6b4b"
+    },
+    {
+     "text": "Сейчас у нас работает вход?",
+     "status": "done",
+     "first_text_s": 0.2613721479992819,
+     "e2e_s": 0.41165550899950176,
+     "request_id": "R-7b304c9498c0"
+    },
+    {
+     "text": "Проверь статус моего обращения T100.",
+     "status": "done",
+     "first_text_s": 0.2817347330001212,
+     "e2e_s": 0.6447706299995843,
+     "request_id": "R-615855952863"
+    },
+    {
+     "text": "Кто может создавать публичные ссылки?",
+     "status": "done",
+     "first_text_s": 0.06810003600003256,
+     "e2e_s": 0.4787513429992032,
+     "request_id": "R-669739c4a3ee"
+    },
+    {
+     "text": "Есть ли сейчас проблема с загрузкой у нас?",
+     "status": "done",
+     "first_text_s": 0.3891075269993962,
+     "e2e_s": 1.2118603039998561,
+     "request_id": "R-7d95dcac3478"
+    },
+    {
+     "text": "Доступен ли SAML SSO на нашем тарифе?",
+     "status": "done",
+     "first_text_s": 0.43419823800013546,
+     "e2e_s": 0.6860064210004566,
+     "request_id": "R-68f09d6f6b54"
+    },
+    {
+     "text": "Как называется талисман компании NimbusDesk?",
+     "status": "done",
+     "first_text_s": 0.06423217999963526,
+     "e2e_s": 0.1162495830003536,
+     "request_id": "R-a2acc7036207"
+    }
+   ]
+  }
+ ]
+}
